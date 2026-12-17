@@ -148,7 +148,10 @@ Test the classifier directly:
 
 ```bash
 loopx classify "Selected model is at capacity. Please try a different model."
+loopx classify --json "HTTP 429 Too Many Requests"
 ```
+
+`--json` emits one JSON object with `class` and boolean `retryable` (whether the error category permits automatic recovery, regardless of current retry budget). It requires no Codex or tmux session. Plain classification output remains unchanged.
 
 ## Environment variables
 

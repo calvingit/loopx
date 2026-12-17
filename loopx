@@ -63,7 +63,7 @@ usage() {
   loopx attach   [--dir DIR] [--session NAME]
   loopx status   [--dir DIR] [--session NAME]
   loopx stop     [--dir DIR] [--session NAME]
-  loopx classify TEXT
+  loopx classify [--json] TEXT
 
 Workspace：
   默认使用执行 loopx 时的当前目录：
@@ -347,7 +347,7 @@ case "${1:-}" in
 esac
 
 INVOCATION_DIR="$(pwd -P)"; DIR_INPUT="$INVOCATION_DIR"; DIR=""; SESSION=""; SESSION_EXPLICIT=0
-PROMPT=""; PROMPT_FROM_OPTION=0; PROMPT_PARTS=(); GOAL_MODE=0; LOG=""; CODEX_ARGS=()
+PROMPT=""; PROMPT_FROM_OPTION=0; PROMPT_PARTS=(); GOAL_MODE=0; LOG=""; CODEX_ARGS=(); CLASSIFY_JSON=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -355,6 +355,7 @@ while [ "$#" -gt 0 ]; do
     --session) [ "$#" -ge 2 ] || { echo "--session 需要一个值" >&2; exit 2; }; SESSION="$2"; SESSION_EXPLICIT=1; shift 2 ;;
     --prompt) [ "$#" -ge 2 ] || { echo "--prompt 需要一个值" >&2; exit 2; }; PROMPT="$2"; PROMPT_FROM_OPTION=1; shift 2 ;;
     --goal) GOAL_MODE=1; shift ;;
+    --json) CLASSIFY_JSON=1; shift ;;
     --log) [ "$#" -ge 2 ] || { echo "--log 需要一个值" >&2; exit 2; }; LOG="$2"; shift 2 ;;
     --) shift; while [ "$#" -gt 0 ]; do CODEX_ARGS+=("$1"); shift; done ;;
     -h|--help) usage; exit 0 ;;
@@ -368,7 +369,22 @@ if [ "${#PROMPT_PARTS[@]}" -gt 0 ]; then
   PROMPT="${PROMPT_PARTS[*]}"
 fi
 
-if [ "$COMMAND" = classify ]; then [ -n "$PROMPT" ] || { echo "classify 需要传入错误文本" >&2; exit 2; }; classify_error "$PROMPT"; exit 0; fi
+if [ "$COMMAND" = classify ]; then
+  [ -n "$PROMPT" ] || { echo "classify 需要传入错误文本" >&2; exit 2; }
+  if [ "$CLASSIFY_JSON" -eq 1 ]; then
+    class="$(classify_error "$PROMPT")"
+    retryable=false
+    case "$class" in capacity|rate_limit|server|network) retryable=true ;; esac
+    printf '{"class":"%s","retryable":%s}\n' "$class" "$retryable"
+  else
+    classify_error "$PROMPT"
+  fi
+  exit 0
+fi
+if [ "$CLASSIFY_JSON" -eq 1 ]; then
+  echo "--json 仅用于 classify" >&2
+  exit 2
+fi
 if [ "$COMMAND" = start ] && [ "$GOAL_MODE" -eq 1 ] && [ -z "$PROMPT" ]; then
   echo "--goal 需要提示词；无提示词的交互模式请直接运行 loopx。" >&2
   exit 2
